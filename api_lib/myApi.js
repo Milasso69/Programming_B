@@ -74,3 +74,4 @@ function createCard(title = "", text = "", image = ""){
     card.child(createElement('p', text))
     return card
 }
+

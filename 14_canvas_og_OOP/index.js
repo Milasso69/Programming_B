@@ -1,55 +1,108 @@
-var x = 20
-var speed = 10
-var r = 40
+var gravity
+var friction
+var b
+var f
+var points = 1000
+var bSound
+var bgMusic
+var blomkaal
+var roedkaal
+var floatingBalls = []
 
-var g = 2
-var h_x
-var h_y = 0
-var h_speed = 5
-var h_r = 28.67
-var h_velo = 0.9
-var friction = 0.99
 
-//P5 setup() bliver kaldt EN gang før siden vises 
-function setup() {
-    var canvas = createCanvas(windowWidth, windowHeight)
-    canvas.parent('page1')
+async function setup() {
+  blomkaal = await loadImage('./assets/blomkaal.png')
+  roedkaal = await loadImage('./assets/roedkaal.png')
+  bSound = new Audio('./assets/pling.mp3')
+  bSound.volume = 0.1
+  bgMusic = new Audio('./assets/chiptune.mp3')
+  bgMusic.loop = true
+  bgMusic.volume = 0.25
+  shiftPage('#page1')
+  var c = createCanvas(windowWidth, windowHeight)
+  select('#page2').child(c)
+  select('#startButton').mousePressed(() => {
+    startGame()
+    shiftPage('#page2')
+  })
+  select('#restartButton').mousePressed(() => {
+    startGame()
+    shiftPage('#page2')
+  })
+  select('#saveHighscore').mousePressed(() => {
+    var n = select('#name').value()
+    console.log(n, points)
+    fb.save(n, points)
+  })
 
-    h_x = windowWidth / 2
+  gravity = createVector(0, 0.5)
+  friction = 0.99
+
+  select('#info').html(points)
+
+  b = new Ball(windowWidth / 2, 0, 160, blomkaal, 12)
+  frameRate(0)
+
+  var fb = new Firebase('jumping_cabbage_data')
+  fb.listen(updateHighscore, 10, 'points', 'asc')
+}
+
+function updateHighscore(scores) {
+  console.log('Got result', scores)
+  var HS = select('#highScore')
+  HS.html('')
+  scores.map(p => {
+    HS.child(
+      createElement('p', `${p.name}: ${p.points}`)
+    )
+  })
+  select('#name').value('')
+}
+
+function startGame() {
+  frameRate(60)
+  points = 1000
+  floatingBalls = []
+  if (bgMusic.paused) bgMusic.play()
+  startTimer(1, 4, 'top-right', () => {
+    bgMusic.pause()
+    bgMusic.currentTime = 0
+    select('#stats').html(`<h1>${points} point</h1>`)
+    frameRate(0)
+    shiftPage('#page3')
+  })
 }
 
 function draw() {
-    frameRate(60)
-    background(220, 100, 50)
+  background(100, 10)
 
-    //håndter kugle 1
-    fill('lightblue')
-    circle(x, 100, r)
+  b.update()
+  b.constrain()
+  b.show()
 
-    x = x + speed
-    if (x > windowWidth - r / 2 || x < r / 2) {
-        speed = -speed
+  if (frameCount % 120 == 0) {
+    f = new FloatingBall(100, 100, 110, roedkaal, 0, 12)
+    floatingBalls.push(f)
+  }
+
+  floatingBalls.map(f => {
+    if (b.hit(f)) {
+      points--
+      bSound.currentTime = 0
+      bSound.play()
     }
+    f.update()
+    f.constrain()
+    f.show()
+  })
 
-    //håndter kugle 2
-    fill(100, 80, 220)
-    noStroke()
+  select('#info').html(points)
 
-    //fald ned mod jorden
-    h_velo += g
-    h_velo *= friction
-    h_y += h_velo
-    circle(h_x, h_y, h_r)
-
-    if (h_y > windowHeight - h_r / 2) {
-        h_y = windowHeight - h_r/2
-        h_velo = -h_velo
-    }
-    select('#info').html(`Velocity: ${round(h_velo, 2)}`)
 }
 
-function keyPressed(){
-    if(key == ' '|| key=='z'){
-        h_velo+=-10
-    }
+function keyPressed() {
+  if (key == " ") {
+    b.jump()
+  }
 }
+
